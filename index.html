@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>SpeakFill — Fill forms with your voice</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%238b5cf6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='24' fill='url(%23g)'/%3E%3Cpath d='M50 22a8 8 0 0 0-8 8v20a8 8 0 0 0 16 0V30a8 8 0 0 0-8-8z' fill='white'/%3E%3Cpath d='M68 48v2a18 18 0 0 1-36 0v-2h6v2a12 12 0 0 0 24 0v-2z' fill='white'/%3E%3Crect x='47' y='70' width='6' height='10' fill='white'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --card: #ffffff;
+    --text: #111827;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --accent1: #6366f1;
+    --accent2: #8b5cf6;
+    --accent-grad: linear-gradient(135deg, #6366f1, #8b5cf6);
+    --ring: rgba(99, 102, 241, 0.35);
+    --success: #10b981;
+    --shadow: 0 10px 30px rgba(17, 24, 39, 0.08);
+  }
+  [data-theme="dark"] {
+    --bg: #0b1020;
+    --card: #141b31;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+    --border: #26304a;
+    --ring: rgba(139, 92, 246, 0.45);
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.5;
+    transition: background .3s ease, color .3s ease;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 20px 20px 60px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; padding: 12px 0 24px; }
+  .wordmark {
+    font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em;
+    background: var(--accent-grad);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .icon-btn {
+    width: 48px; height: 48px; border-radius: 16px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .15s ease;
+  }
+  .icon-btn:active { transform: scale(0.93); }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 24px;
+    padding: 28px 24px; box-shadow: var(--shadow);
+  }
+
+  .screen { display: none; animation: fadeUp .35s ease; }
+  .screen.active { display: block; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  h1 { font-size: 1.9rem; letter-spacing: -0.03em; line-height: 1.2; margin-bottom: 10px; }
+  .sub { color: var(--muted); font-size: 1.05rem; margin-bottom: 28px; }
+
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; min-height: 58px; border: none; border-radius: 18px;
+    font-size: 1.05rem; font-weight: 700; cursor: pointer;
+    transition: transform .15s ease, opacity .15s ease;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--accent-grad); color: #fff; }
+  .btn-ghost { background: transparent; color: var(--text); border: 1.5px solid var(--border); margin-top: 12px; }
+  .btn:disabled { opacity: .5; }
+
+  .mic-hero {
+    width: 120px; height: 120px; border-radius: 50%; border: none; cursor: pointer;
+    background: var(--accent-grad); color: #fff; margin: 8px auto 18px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 12px 32px var(--ring);
+    transition: transform .15s ease;
+  }
+  .mic-hero:active { transform: scale(0.94); }
+  .mic-hero.listening { animation: pulse 1.4s ease-out infinite; }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 var(--ring); }
+    100% { box-shadow: 0 0 0 34px transparent; }
+  }
+
+  .progress-track { height: 8px; border-radius: 99px; background: var(--border); overflow: hidden; margin-bottom: 22px; }
+  .progress-fill { height: 100%; border-radius: 99px; background: var(--accent-grad); width: 0%; transition: width .4s ease; }
+
+  .field-label { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 4px; text-align: center; }
+  .field-hint { color: var(--muted); text-align: center; margin-bottom: 20px; font-size: .95rem; min-height: 1.4em; }
+
+  .transcript {
+    min-height: 64px; border-radius: 16px; border: 1.5px dashed var(--border);
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    padding: 12px 16px; color: var(--muted); font-size: 1.05rem; margin-bottom: 20px;
+  }
+  .transcript.has-text { color: var(--text); border-style: solid; }
+
+  .text-input {
+    width: 100%; min-height: 54px; border-radius: 16px; border: 1.5px solid var(--border);
+    background: transparent; color: var(--text); font-size: 1.05rem; padding: 12px 16px;
+    margin-bottom: 12px; outline: none;
+  }
+  .text-input:focus { border-color: var(--accent1); box-shadow: 0 0 0 4px var(--ring); }
+
+  .row-btn { display: flex; gap: 12px; }
+  .row-btn .btn { flex: 1; }
+
+  .review-row {
+    border: 1.5px solid var(--border); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px;
+    transition: border-color .3s ease, background .3s ease;
+  }
+  .review-row.flash { border-color: var(--success); background: rgba(16,185,131,.08); }
+  .review-row .lbl { font-size: .82rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  .review-row .val { font-size: 1.1rem; font-weight: 600; margin-top: 2px; word-break: break-word; }
+  .review-row .val.empty { color: var(--muted); font-weight: 400; font-style: italic; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px);
+    background: var(--text); color: var(--bg); padding: 12px 20px; border-radius: 14px;
+    font-size: .95rem; font-weight: 600; opacity: 0; pointer-events: none;
+    transition: opacity .25s ease, transform .25s ease; max-width: 90vw; text-align: center; z-index: 60;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%); }
+
+  dialog {
+    border: 1px solid var(--border); border-radius: 24px; background: var(--card); color: var(--text);
+    padding: 24px; width: min(92vw, 420px); box-shadow: var(--shadow);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  .seg { display: flex; border: 1.5px solid var(--border); border-radius: 14px; overflow: hidden; margin: 10px 0 20px; }
+  .seg button {
+    flex: 1; padding: 12px 0; border: none; background: transparent; color: var(--muted);
+    font-size: 1rem; font-weight: 700; cursor: pointer; min-height: 48px;
+  }
+  .seg button.on { background: var(--accent-grad); color: #fff; }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; min-height: 48px; }
+  .switch { position: relative; width: 56px; height: 32px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 100%; height: 100%; position: absolute; cursor: pointer; margin: 0; }
+  .slider {
+    position: absolute; inset: 0; border-radius: 99px; background: var(--border); transition: background .2s;
+  }
+  .slider::after {
+    content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px;
+    border-radius: 50%; background: #fff; transition: transform .2s;
+  }
+  .switch input:checked + .slider { background: var(--accent1); }
+  .switch input:checked + .slider::after { transform: translateX(24px); }
+
+  .privacy { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 24px; }
+  html[data-textsize="large"] { font-size: 112.5%; }
+  html[data-textsize="xl"] { font-size: 125%; }
+  body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation: none !important; transition: none !important; }
+  .set-title { font-weight: 800; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 8px; }
+  .set-select { width: 100%; min-height: 50px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--card); color: var(--text); font-size: 1rem; padding: 0 14px; margin: 6px 0 4px; }
+  .confirm-row { display: none; gap: 12px; margin-bottom: 12px; }
+  .confirm-row.show { display: flex; }
+  dialog { max-height: 85vh; overflow-y: auto; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="wordmark">SpeakFill</div>
+    <button class="icon-btn" id="settingsBtn" aria-label="Settings">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </header>
+
+  <!-- HOME -->
+  <section class="screen active" id="screen-home">
+    <div class="card">
+      <h1>Fill any form<br>with your voice.</h1>
+      <p class="sub">No typing. No tiny boxes. Just speak your answers and watch the form fill itself.</p>
+      <button class="btn btn-primary" id="demoBtn">✨ Try a demo form</button>
+      <button class="btn btn-ghost" id="uploadBtn">📄 Upload your own PDF</button>
+      <input type="file" id="fileInput" accept="application/pdf" class="hidden">
+      <p class="privacy">🔒 Prototype — your files never leave this device.</p>
+    </div>
+  </section>
+
+  <!-- FILL -->
+  <section class="screen" id="screen-fill">
+    <div class="card">
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="field-label" id="fieldLabel">Loading…</div>
+      <div class="field-hint" id="fieldHint"></div>
+      <button class="mic-hero" id="micBtn" aria-label="Speak your answer">
+        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+      </button>
+      <div class="transcript" id="transcript">Tap the mic and speak your answer</div>
+      <div class="confirm-row" id="confirmRow">
+        <button class="btn btn-primary" style="margin-top:0" id="useBtn">✓ Use it</button>
+        <button class="btn btn-ghost" style="margin-top:0" id="retryBtn">↺ Retry</button>
+      </div>
+      <div id="typeArea" class="hidden">
+        <input class="text-input" id="typeInput" placeholder="Type your answer…" autocomplete="off">
+      </div>
+      <div class="row-btn">
+        <button class="btn btn-ghost" style="margin-top:0" id="skipBtn">Skip</button>
+        <button class="btn btn-ghost" style="margin-top:0" id="typeToggleBtn">⌨️ Type</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- REVIEW -->
+  <section class="screen" id="screen-review">
+    <div class="card">
+      <h1 style="font-size:1.5rem">Review your form</h1>
+      <p class="sub" style="margin-bottom:20px">Tap any answer to fix it, then download.</p>
+      <div id="reviewList"></div>
+      <button class="btn btn-primary" id="downloadBtn">⬇️ Download filled PDF</button>
+      <button class="btn btn-ghost" id="restartBtn">Start over</button>
+    </div>
+  </section>
+</div>
+
+<dialog id="settingsDialog">
+  <h2 style="margin-bottom:4px;font-size:1.25rem">Settings</h2>
+
+  <div class="set-title">Appearance</div>
+  <div style="font-weight:700;margin-bottom:2px">Theme</div>
+  <div class="seg" id="themeSeg">
+    <button data-theme-opt="light">☀️ Light</button>
+    <button data-theme-opt="dark">🌙 Dark</button>
+    <button data-theme-opt="auto">📱 Auto</button>
+  </div>
+  <div style="font-weight:700;margin-bottom:2px">Text size</div>
+  <div class="seg" id="textSizeSeg">
+    <button data-size-opt="normal">A</button>
+    <button data-size-opt="large">A+</button>
+    <button data-size-opt="xl">A++</button>
+  </div>
+  <div class="toggle-row">
+    <div>
+      <div style="font-weight:700">Reduce motion</div>
+      <div style="color:var(--muted);font-size:.85rem">Turns off animations</div>
+    </div>
+    <label class="switch"><input type="checkbox" id="motionToggle"><span class="slider"></span></label>
+  </div>
+
+  <div class="set-title">Voice</div>
+  <div style="font-weight:700;margin-bottom:2px">Voice language</div>
+  <select class="set-select" id="langSelect">
+    <option value="en-US">English (US)</option>
+    <option value="en-GB">English (UK)</option>
+    <option value="es-ES">Español</option>
+    <option value="fr-FR">Français</option>
+    <option value="de-DE">Deutsch</option>
+    <option value="pt-BR">Português (BR)</option>
+    <option value="hi-IN">हिन्दी</option>
+    <option value="tl-PH">Tagalog</option>
+  </select>
+  <div class="toggle-row">
+    <div>
+      <div style="font-weight:700">Read questions aloud</div>
+      <div style="color:var(--muted);font-size:.85rem">Speaks each field name to you</div>
+    </div>
+    <label class="switch"><input type="checkbox" id="voicePromptToggle"><span class="slider"></span></label>
+  </div>
+  <div style="font-weight:700;margin-bottom:2px">Speaking speed</div>
+  <div class="seg" id="rateSeg">
+    <button data-rate-opt="0.8">Slow</button>
+    <button data-rate-opt="1">Normal</button>
+    <button data-rate-opt="1.3">Fast</button>
+  </div>
+  <div class="toggle-row">
+    <div>
+      <div style="font-weight:700">Auto-advance</div>
+      <div style="color:var(--muted);font-size:.85rem">Move to the next field right after each answer</div>
+    </div>
+    <label class="switch"><input type="checkbox" id="autoAdvanceToggle"><span class="slider"></span></label>
+  </div>
+
+  <div class="set-title">Formats</div>
+  <div style="font-weight:700;margin-bottom:2px">Date format</div>
+  <div class="seg" id="dateFmtSeg">
+    <button data-datefmt-opt="mdy">MM/DD/YYYY</button>
+    <button data-datefmt-opt="dmy">DD/MM/YYYY</button>
+  </div>
+
+  <div class="set-title">Data &amp; privacy</div>
+  <div class="toggle-row">
+    <div>
+      <div style="font-weight:700">Remember my answers</div>
+      <div style="color:var(--muted);font-size:.85rem">Pre-fill matching fields on your next form — stored only on this device</div>
+    </div>
+    <label class="switch"><input type="checkbox" id="rememberToggle"><span class="slider"></span></label>
+  </div>
+  <button class="btn btn-ghost" style="margin-top:0;margin-bottom:16px" id="clearDataBtn">🗑 Clear saved answers</button>
+
+  <button class="btn btn-primary" id="closeSettings">Done</button>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script src="vendor/pdf-lib.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- Settings / theme ----------
+  const store = {
+    get: (k, d) => { try { const v = localStorage.getItem("sf_" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: (k, v) => { try { localStorage.setItem("sf_" + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  const mediaDark = window.matchMedia("(prefers-color-scheme: dark)");
+  let themeMode = store.get("theme", "auto");
+  let voicePrompts = store.get("voicePrompts", false);
+  let textSize = store.get("textSize", "normal");
+  let reduceMotion = store.get("reduceMotion", window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  let voiceLang = store.get("lang", "en-US");
+  let voiceRate = store.get("rate", 1);
+  let autoAdvance = store.get("autoAdvance", true);
+  let dateFmt = store.get("dateFmt", "mdy");
+  let remember = store.get("remember", false);
+
+  function applyTheme() {
+    const dark = themeMode === "dark" || (themeMode === "auto" && mediaDark.matches);
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    markSeg("themeSeg", "themeOpt", themeMode);
+  }
+  function applyTextSize() {
+    document.documentElement.setAttribute("data-textsize", textSize);
+    markSeg("textSizeSeg", "sizeOpt", textSize);
+  }
+  function applyMotion() {
+    document.body.classList.toggle("reduce-motion", reduceMotion);
+    $("motionToggle").checked = reduceMotion;
+  }
+  function markSeg(id, attr, value) {
+    document.querySelectorAll("#" + id + " button").forEach(b =>
+      b.classList.toggle("on", b.dataset[attr] === String(value)));
+  }
+  function bindSeg(id, attr, cb) {
+    document.querySelectorAll("#" + id + " button").forEach(b =>
+      b.addEventListener("click", () => { cb(b.dataset[attr]); markSeg(id, attr, b.dataset[attr]); }));
+  }
+
+  mediaDark.addEventListener("change", applyTheme);
+  bindSeg("themeSeg", "themeOpt", v => { themeMode = v; store.set("theme", v); applyTheme(); });
+  bindSeg("textSizeSeg", "sizeOpt", v => { textSize = v; store.set("textSize", v); applyTextSize(); });
+  bindSeg("rateSeg", "rateOpt", v => { voiceRate = parseFloat(v); store.set("rate", voiceRate); });
+  bindSeg("dateFmtSeg", "datefmtOpt", v => { dateFmt = v; store.set("dateFmt", v); });
+  $("motionToggle").addEventListener("change", e => { reduceMotion = e.target.checked; store.set("reduceMotion", reduceMotion); applyMotion(); });
+  $("voicePromptToggle").checked = voicePrompts;
+  $("voicePromptToggle").addEventListener("change", e => { voicePrompts = e.target.checked; store.set("voicePrompts", voicePrompts); });
+  $("autoAdvanceToggle").checked = autoAdvance;
+  $("autoAdvanceToggle").addEventListener("change", e => { autoAdvance = e.target.checked; store.set("autoAdvance", autoAdvance); });
+  $("rememberToggle").checked = remember;
+  $("rememberToggle").addEventListener("change", e => { remember = e.target.checked; store.set("remember", remember); });
+  $("langSelect").value = voiceLang;
+  $("langSelect").addEventListener("change", e => { voiceLang = e.target.value; store.set("lang", voiceLang); });
+  $("clearDataBtn").addEventListener("click", () => {
+    try { localStorage.removeItem("sf_profile"); } catch (e) {}
+    toast("Saved answers cleared");
+  });
+  $("settingsBtn").addEventListener("click", () => $("settingsDialog").showModal());
+  $("closeSettings").addEventListener("click", () => $("settingsDialog").close());
+  applyTheme();
+  applyTextSize();
+  applyMotion();
+  markSeg("rateSeg", "rateOpt", voiceRate);
+  markSeg("dateFmtSeg", "datefmtOpt", dateFmt);
+
+  // ---------- Helpers ----------
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3200);
+  }
+  function showScreen(name) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    $("screen-" + name).classList.add("active");
+    window.scrollTo(0, 0);
+  }
+  function prettify(name) {
+    let s = name.replace(/[_\-.]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").trim();
+    s = s.replace(/\b\w/g, c => c.toUpperCase());
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  function speak(text) {
+    if (!voicePrompts || !("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = voiceRate;
+    u.lang = voiceLang;
+    speechSynthesis.speak(u);
+  }
+
+  // ---------- PDF handling ----------
+  const { PDFDocument, StandardFonts, PDFTextField, PDFCheckBox, PDFDropdown, PDFOptionList, PDFRadioGroup, rgb } = PDFLib;
+  let pdfBytes = null, pdfDoc = null, fields = [], current = 0;
+  const answers = {}; // fieldName -> string value
+
+  async function makeDemoPdf() {
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    const page = doc.addPage([612, 792]);
+    page.drawText("Demo Medical Intake Form", { x: 50, y: 740, size: 20, font: bold, color: rgb(0.2, 0.2, 0.45) });
+    page.drawText("SpeakFill demo — fill me with your voice!", { x: 50, y: 718, size: 11, font, color: rgb(0.45, 0.45, 0.5) });
+    const form = doc.getForm();
+    const defs = [
+      ["full_name", "Full name"],
+      ["date_of_birth", "Date of birth"],
+      ["phone_number", "Phone number"],
+      ["email", "Email"],
+      ["home_address", "Home address"],
+      ["emergency_contact", "Emergency contact"],
+      ["allergies", "Allergies"]
+    ];
+    let y = 660;
+    defs.forEach(([key, label]) => {
+      page.drawText(label, { x: 50, y: y + 26, size: 10, font: bold, color: rgb(0.25, 0.25, 0.3) });
+      const f = form.createTextField("demo." + key);
+      f.addToPage(page, { x: 50, y: y, width: 500, height: 22, borderWidth: 1,
+        borderColor: rgb(0.7, 0.7, 0.75), backgroundColor: rgb(0.98, 0.98, 1) });
+      y -= 64;
+    });
+    return doc.save();
+  }
+
+  async function loadPdf(bytes) {
+    pdfBytes = bytes;
+    pdfDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+    const form = pdfDoc.getForm();
+    const raw = form.getFields();
+    fields = raw.map(f => {
+      let type = "text", options = null;
+      if (f instanceof PDFCheckBox) type = "checkbox";
+      else if (f instanceof PDFDropdown) { type = "dropdown"; options = f.getOptions(); }
+      else if (f instanceof PDFOptionList) { type = "dropdown"; options = f.getOptions(); }
+      else if (f instanceof PDFRadioGroup) { type = "radio"; options = f.getOptions(); }
+      else if (!(f instanceof PDFTextField)) type = "other";
+      return { ref: f, name: f.getName(), label: prettify(f.getName().replace(/^demo[._-]/i, "")), type, options };
+    }).filter(f => f.type === "text" || f.type === "checkbox");
+    if (remember) {
+      const profile = store.get("profile", {});
+      fields.forEach(f => {
+        const pv = profile[f.name];
+        if (pv) {
+          answers[f.name] = pv;
+          try { f.type === "checkbox" ? (pv === "yes" ? f.ref.check() : f.ref.uncheck()) : f.ref.setText(pv); } catch (e) {}
+        }
+      });
+    }
+    return fields.length;
+  }
+
+  // ---------- Voice flow ----------
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recog = null, listening = false, pendingValue = "";
+
+  function hintFor(field) {
+    if (field.type === "checkbox") return "Say “yes” or “no”";
+    const n = field.name.toLowerCase();
+    if (n.includes("date") || n.includes("dob") || n.includes("birth")) return "e.g. “March third, nineteen seventy-two”";
+    if (n.includes("email")) return "Say it slowly, e.g. “jane dot doe at gmail dot com”";
+    if (n.includes("phone")) return "Say the digits, pauses are fine";
+    return "";
+  }
+
+  function normalizeSpoken(text, field) {
+    let v = text.trim();
+    const n = field.name.toLowerCase();
+    if (field.type === "checkbox") {
+      return /^(yes|yeah|yep|sure|true|check)/i.test(v) ? "yes" : "no";
+    }
+    if (n.includes("date") || n.includes("dob") || n.includes("birth")) {
+      const t = Date.parse(v);
+      if (!isNaN(t)) {
+        const d = new Date(t);
+        const dd = String(d.getDate()).padStart(2, "0"), mm = String(d.getMonth() + 1).padStart(2, "0"), yy = d.getFullYear();
+        return dateFmt === "dmy" ? dd + "/" + mm + "/" + yy : mm + "/" + dd + "/" + yy;
+      }
+    }
+    if (n.includes("email")) {
+      v = v.toLowerCase().replace(/\s+/g, "").replace(/\s?dot\s?/g, ".").replace(/\s?at\s?/g, "@").replace(/@@/g, "@");
+      return v;
+    }
+    if (n.includes("phone")) {
+      const digits = v.replace(/\D/g, "");
+      if (digits.length >= 7) return digits.replace(/(\d{3})(\d{3})(\d{4})/, "($1) $2-$3");
+    }
+    if (n.includes("name")) v = v.replace(/\b\w/g, c => c.toUpperCase());
+    return v.charAt(0).toUpperCase() + v.slice(1);
+  }
+
+  function renderField() {
+    const f = fields[current];
+    $("progressFill").style.width = (current / fields.length * 100) + "%";
+    $("fieldLabel").textContent = f.label;
+    $("fieldHint").textContent = hintFor(f);
+    $("transcript").textContent = SR ? "Tap the mic and speak your answer" : "Voice not supported here — tap “Type”";
+    $("transcript").classList.remove("has-text");
+    $("typeInput").value = "";
+    $("typeArea").classList.add("hidden");
+    $("confirmRow").classList.remove("show");
+    speak("What is your " + f.label + "?");
+  }
+
+  function acceptValue(value) {
+    const f = fields[current];
+    answers[f.name] = value;
+    try {
+      if (f.type === "checkbox") { value === "yes" ? f.ref.check() : f.ref.uncheck(); }
+      else f.ref.setText(value);
+    } catch (e) { /* appearance quirks are non-fatal for the prototype */ }
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    current++;
+    if (current >= fields.length) finishFilling(); else renderField();
+  }
+
+  function startListening() {
+    if (!SR) { toast("Voice input isn't supported in this browser — use Type instead"); return; }
+    if (listening) { recog.stop(); return; }
+    recog = new SR();
+    recog.lang = voiceLang;
+    recog.interimResults = true;
+    recog.continuous = false;
+    recog.onstart = () => { listening = true; $("micBtn").classList.add("listening"); $("transcript").textContent = "Listening…"; };
+    recog.onerror = (e) => {
+      stopListeningUI();
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") toast("Mic is blocked — allow microphone access, or use Type");
+      else if (e.error !== "aborted") toast("Didn't catch that — tap the mic and try again");
+    };
+    recog.onend = stopListeningUI;
+    recog.onresult = (e) => {
+      let interim = "", final = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) final += e.results[i][0].transcript;
+        else interim += e.results[i][0].transcript;
+      }
+      const shown = final || interim;
+      if (shown) { $("transcript").textContent = shown; $("transcript").classList.add("has-text"); }
+      if (final) {
+        const val = normalizeSpoken(final, fields[current]);
+        if (autoAdvance) acceptValue(val);
+        else { pendingValue = val; $("confirmRow").classList.add("show"); }
+      }
+    };
+    try { recog.start(); } catch (e) { /* double-tap guard */ }
+  }
+  function stopListeningUI() { listening = false; $("micBtn").classList.remove("listening"); }
+
+  $("micBtn").addEventListener("click", startListening);
+  $("useBtn").addEventListener("click", () => { $("confirmRow").classList.remove("show"); acceptValue(pendingValue); });
+  $("retryBtn").addEventListener("click", () => {
+    $("confirmRow").classList.remove("show");
+    $("transcript").textContent = "Tap the mic and speak your answer";
+    $("transcript").classList.remove("has-text");
+  });
+  $("skipBtn").addEventListener("click", () => acceptValue(""));
+  $("typeToggleBtn").addEventListener("click", () => {
+    $("typeArea").classList.toggle("hidden");
+    if (!$("typeArea").classList.contains("hidden")) $("typeInput").focus();
+  });
+  $("typeInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); acceptValue(normalizeSpoken(e.target.value, fields[current])); }
+  });
+
+  // ---------- Review + download ----------
+  function finishFilling() {
+    $("progressFill").style.width = "100%";
+    const list = $("reviewList");
+    list.innerHTML = "";
+    fields.forEach((f, i) => {
+      const v = answers[f.name] || "";
+      const row = document.createElement("div");
+      row.className = "review-row flash";
+      setTimeout(() => row.classList.remove("flash"), 1200 + i * 120);
+      const lbl = document.createElement("div"); lbl.className = "lbl"; lbl.textContent = f.label;
+      const val = document.createElement("div"); val.className = "val" + (v ? "" : " empty");
+      val.textContent = v || "Skipped";
+      row.appendChild(lbl); row.appendChild(val);
+      row.addEventListener("click", () => {
+        const nv = prompt(f.label, v);
+        if (nv === null) return;
+        answers[f.name] = nv;
+        val.textContent = nv || "Skipped";
+        val.classList.toggle("empty", !nv);
+        try { f.type === "checkbox" ? (nv === "yes" ? f.ref.check() : f.ref.uncheck()) : f.ref.setText(nv); } catch (e) {}
+      });
+      list.appendChild(row);
+    });
+    showScreen("review");
+    speak("All done! Review your answers, then download your form.");
+  }
+
+  $("downloadBtn").addEventListener("click", async () => {
+    if (remember) store.set("profile", Object.assign({}, answers));
+    try {
+      const helv = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      try { pdfDoc.getForm().updateFieldAppearances(helv); } catch (e) {}
+      const out = await pdfDoc.save();
+      const blob = new Blob([out], { type: "application/pdf" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "speakfill-filled-form.pdf";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast("🎉 Form downloaded!");
+    } catch (e) {
+      toast("Couldn't save this PDF — it may use an unsupported format");
+    }
+  });
+
+  $("restartBtn").addEventListener("click", () => {
+    pdfBytes = pdfDoc = null; fields = []; current = 0;
+    Object.keys(answers).forEach(k => delete answers[k]);
+    $("fileInput").value = "";
+    showScreen("home");
+  });
+
+  // ---------- Entry points ----------
+  $("demoBtn").addEventListener("click", async () => {
+    try {
+      toast("Building your demo form…");
+      const bytes = await makeDemoPdf();
+      const n = await loadPdf(bytes);
+      if (!n) { toast("No fillable fields found"); return; }
+      current = 0;
+      showScreen("fill");
+      renderField();
+    } catch (e) { toast("Couldn't build the demo — please reload and retry"); }
+  });
+  $("uploadBtn").addEventListener("click", () => $("fileInput").click());
+  $("fileInput").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      toast("Reading your PDF…");
+      const buf = await file.arrayBuffer();
+      const n = await loadPdf(new Uint8Array(buf));
+      if (!n) { toast("That PDF has no fillable fields yet — v1 works with fillable PDFs. Try the demo!"); return; }
+      current = 0;
+      showScreen("fill");
+      renderField();
+    } catch (e2) { toast("Couldn't read that PDF — it may be encrypted or scanned"); }
+  });
+})();
+</script>
+</body>
+</html>
