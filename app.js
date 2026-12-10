@@ -292,8 +292,7 @@
       listening = true;
       $("micBtn").classList.add("listening");
       $("transcript").textContent = "Listening… speak, then tap the mic again to stop";
-      clearTimeout(silenceTimer);
-      silenceTimer = setTimeout(() => { if (listening) { try { recog.stop(); } catch (e) {} } }, 12000);
+      resetSilenceTimer();
     };
     recog.onerror = (e) => {
       stopListeningUI();
@@ -305,10 +304,15 @@
     recog.onend = () => {
       stopListeningUI();
       clearTimeout(silenceTimer);
-      if (!gotFinal && lastTranscript.trim()) {
+      if (gotFinal || current >= fields.length) return;
+      if (lastTranscript.trim()) {
         $("transcript").textContent = lastTranscript;
         $("transcript").classList.add("has-text");
         presentValue(normalizeSpoken(lastTranscript, fields[current]));
+      } else {
+        $("transcript").textContent = "Tap the mic and speak your answer";
+        $("transcript").classList.remove("has-text");
+        toast("Didn't catch that — tap the mic and try again");
       }
     };
     recog.onresult = (e) => {
@@ -322,6 +326,7 @@
         lastTranscript = shown;
         $("transcript").textContent = shown;
         $("transcript").classList.add("has-text");
+        resetSilenceTimer(); // user is actively speaking — never cut them off
       }
       if (final) {
         gotFinal = true;
@@ -333,6 +338,10 @@
     try { recog.start(); } catch (e) { /* double-tap guard */ }
   }
   function stopListeningUI() { listening = false; $("micBtn").classList.remove("listening"); }
+  function resetSilenceTimer() {
+    clearTimeout(silenceTimer);
+    silenceTimer = setTimeout(() => { if (listening) { try { recog.stop(); } catch (e) {} } }, 15000);
+  }
 
   $("micBtn").addEventListener("click", startListening);
   $("useBtn").addEventListener("click", () => { $("confirmRow").classList.remove("show"); acceptValue(pendingValue); });
